@@ -31,11 +31,41 @@ internal class NeteaseFallbackResolver(
 ) {
     fun isAutoBiliSourceEnabled(): Boolean = playerPreferences.quality.neteaseAutoSourceSwitchEnabled
 
+    private val gdApi = moe.ouom.neriplayer.platform.gdapi.client.GdApiClient()
+
+    /**
+     * 优先用 GD API 找替代源：免登录、320kbps 完整歌曲，
+     * 比去 B 站捞视频音轨更直接。失败再退回原有逻辑。
+     */
+    private suspend fun tryResolveByGdApi(song: SongItem): SongUrlResult.Success? {
+        val stream = runCatching {
+            gdApi.resolveByQuery(song.name, song.artist)
+        }.getOrElse { error ->
+            if (error is CancellationException) throw error
+            NPLogger.w("NERI-PlayerManager", "GD API 解析失败: ${error.message}")
+            null
+        } ?: return null
+
+        NPLogger.w(
+            "NERI-PlayerManager",
+            "GD API 命中: song=${song.name}, bitrate=${stream.bitrate}, size=${stream.sizeBytes}"
+        )
+        return SongUrlResult.Success(
+            url = stream.url,
+            durationMs = stream.estimatedDurationMs() ?: song.durationMs.takeIf { it > 0 },
+            mimeType = if (stream.url.contains(".mp3")) "audio/mpeg" else null,
+            expectedContentLength = stream.sizeBytes.takeIf { it > 0 }
+        )
+    }
+
     suspend fun tryResolveNeteaseAutoBiliSource(
         song: SongItem,
         deferAlternates: Boolean = false,
         failedCandidate: String? = null
     ): SongUrlResult.Success? {
+        // 先试 GD API —— 用户要的是「别跳 B 站」
+        tryResolveByGdApi(song)?.let { return it }
+
         if (!isAutoBiliSourceEnabled()) return null
 
         val queries = buildNeteaseAutoSourceQueries(song)
