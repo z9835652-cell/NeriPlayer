@@ -225,23 +225,11 @@ internal fun exploreSearchSourceDisplayOrder(
     isInternational: Boolean,
     youtubeEnabled: Boolean
 ): List<SearchSource> {
-    return if (!youtubeEnabled) {
-        listOf(SearchSource.NETEASE, SearchSource.BILIBILI, SearchSource.LINK_RECOGNITION)
-    } else if (isInternational) {
-        listOf(
-            SearchSource.YOUTUBE_MUSIC,
-            SearchSource.NETEASE,
-            SearchSource.BILIBILI,
-            SearchSource.LINK_RECOGNITION
-        )
-    } else {
-        listOf(
-            SearchSource.NETEASE,
-            SearchSource.BILIBILI,
-            SearchSource.YOUTUBE_MUSIC,
-            SearchSource.LINK_RECOGNITION
-        )
-    }
+    // 精简版：去掉 B 站和 YouTube Music，只保留网易云与链接识别
+    return listOf(
+        SearchSource.NETEASE,
+        SearchSource.LINK_RECOGNITION
+    )
 }
 
 internal fun shouldClearExploreSearchQuery(
