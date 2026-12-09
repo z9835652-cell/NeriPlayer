@@ -225,9 +225,10 @@ internal fun exploreSearchSourceDisplayOrder(
     isInternational: Boolean,
     youtubeEnabled: Boolean
 ): List<SearchSource> {
-    // 精简版：去掉 B 站和 YouTube Music，只保留网易云与链接识别
+    // 精简版：去掉 B 站和 YouTube Music，加入酷我
     return listOf(
         SearchSource.NETEASE,
+        SearchSource.KUWO,
         SearchSource.LINK_RECOGNITION
     )
 }
@@ -354,6 +355,7 @@ private fun searchSourceLabel(source: SearchSource): String {
         SearchSource.YOUTUBE_MUSIC -> stringResource(CoreCommonR.string.explore_tab_youtube)
         SearchSource.NETEASE -> stringResource(AppR.string.platform_netease_short)
         SearchSource.BILIBILI -> stringResource(AppR.string.platform_bilibili)
+        SearchSource.KUWO -> "酷我音乐"
         SearchSource.LINK_RECOGNITION -> stringResource(CoreCommonR.string.explore_tab_links)
     }
 }
