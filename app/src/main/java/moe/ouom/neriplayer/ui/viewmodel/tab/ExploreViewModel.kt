@@ -118,6 +118,7 @@ enum class SearchSource {
     YOUTUBE_MUSIC,
     NETEASE,
     BILIBILI,
+    KUWO,
     LINK_RECOGNITION
 }
 
@@ -525,6 +526,7 @@ class ExploreViewModel @JvmOverloads constructor(
         when (source) {
             SearchSource.NETEASE -> searchNetease(apiKeyword, matchQuery, requestVersion)
             SearchSource.BILIBILI -> searchBilibili(apiKeyword, matchQuery, requestVersion)
+            SearchSource.KUWO -> searchKuwo(apiKeyword, matchQuery, requestVersion)
             SearchSource.YOUTUBE_MUSIC -> searchYouTubeMusic(apiKeyword, matchQuery, requestVersion)
             SearchSource.LINK_RECOGNITION -> searchRecognizedLink(apiKeyword, requestVersion)
         }
@@ -581,6 +583,7 @@ class ExploreViewModel @JvmOverloads constructor(
                     SearchSource.YOUTUBE_MUSIC -> fetchYouTubeSearchPage(
                         keyword, matchQuery, state.selectedYouTubeMusicSearchType, nextPage, youtubeCursor
                     )
+                    SearchSource.KUWO -> fetchKuwoSearchPage(keyword, matchQuery, nextPage)
                     SearchSource.LINK_RECOGNITION -> return@launch
                 }
                 if (source == SearchSource.NETEASE && !isNeteaseSearchAllowed()) {
@@ -836,6 +839,62 @@ class ExploreViewModel @JvmOverloads constructor(
                         searchHasMore = false,
                         searchLoadingMore = false,
                         searchLoadMoreError = null,
+                        searchPage = 0
+                    )
+                }
+            }
+        }
+    }
+
+    private val kuwoClient = moe.ouom.neriplayer.platform.kuwo.api.client.KuwoClient()
+
+    /** 酷我：接口一次只返回一首，所以只有第一页 */
+    private suspend fun fetchKuwoSearchPage(
+        keyword: String,
+        matchQuery: String,
+        page: Int
+    ): ExploreSearchFetchResult {
+        if (page > 1) return ExploreSearchFetchResult(items = emptyList(), page = page, hasMore = false)
+        val hit = kuwoClient.searchOne(keyword)
+            ?: return ExploreSearchFetchResult(items = emptyList(), page = 1, hasMore = false)
+        val song = kuwoClient.toSongItem(
+            r = hit,
+            idSeed = (hit.rid.hashCode().toLong() and 0x7FFFFFFF) + System.currentTimeMillis() % 1000
+        )
+        NPLogger.d(TAG, "kuwo search hit: ${hit.title} - ${hit.artist}")
+        return ExploreSearchFetchResult(
+            items = listOf(ExploreSearchResult.Song(song)),
+            page = 1,
+            hasMore = false
+        )
+    }
+
+    private fun searchKuwo(keyword: String, matchQuery: String, requestVersion: Long) {
+        searchJob = viewModelScope.launch {
+            try {
+                val result = fetchKuwoSearchPage(keyword, matchQuery, page = 1)
+                updateSearchStateIfCurrent(requestVersion, SearchSource.KUWO) {
+                    it.copy(
+                        searching = false,
+                        searchError = null,
+                        searchLoadMoreError = null,
+                        searchItems = result.items,
+                        searchResults = searchSongItems(result.items),
+                        searchPage = result.page,
+                        searchHasMore = result.hasMore
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                NPLogger.e(TAG, "kuwo search failed: keyword=$keyword", e)
+                updateSearchStateIfCurrent(requestVersion, SearchSource.KUWO) {
+                    it.copy(
+                        searching = false,
+                        searchError = searchErrorMessage(SearchSource.KUWO, e),
+                        searchResults = emptyList(),
+                        searchItems = emptyList(),
+                        searchHasMore = false,
                         searchPage = 0
                     )
                 }
@@ -1414,6 +1473,7 @@ class ExploreViewModel @JvmOverloads constructor(
             SearchSource.NETEASE -> feedbackText(CoreCommonR.string.error_netease_search, neteaseSearchFailureReason(error))
             SearchSource.BILIBILI -> feedbackText(CoreCommonR.string.error_bilibili_search, fallback)
             SearchSource.YOUTUBE_MUSIC -> feedbackText(CoreCommonR.string.error_youtube_search, fallback)
+            SearchSource.KUWO -> feedbackText(CoreCommonR.string.error_netease_search, fallback)
             SearchSource.LINK_RECOGNITION -> feedbackText(CoreCommonR.string.error_link_recognition, fallback)
         }
     }
