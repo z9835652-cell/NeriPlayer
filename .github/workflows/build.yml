@@ -25,16 +25,16 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$SDK" >> $GITHUB_ENV
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" "platform-tools" 2>&1 | tail -5 || true
-          ls "$SDK/platforms" || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;37.0.0" "platform-tools" > /dev/null 2>&1 || true
 
       - name: 安装 Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '9.6.1'
 
+      # 不再用管道，失败时退出码能正确传递，完整日志也会保留
       - name: 编译
-        run: gradle assembleDebug --no-daemon --stacktrace -x lint 2>&1 | tail -60
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: 上传产物
         if: success()
