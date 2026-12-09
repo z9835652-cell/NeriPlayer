@@ -1239,6 +1239,15 @@ fun ExploreScreen(
                                 gridState = youtubeGridState
                             )
                         }
+                        SearchSource.KUWO -> {
+                            // 酷我：直接输入关键词搜索，没有首页推荐，给个提示
+                            Box(Modifier.fillMaxSize(), Alignment.Center) {
+                                Text(
+                                    "输入歌名搜索酷我音乐",
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            }
+                        }
                         SearchSource.LINK_RECOGNITION -> ExploreLinkRecognitionPlaceholder(
                             horizontalPadding = searchPanelHorizontalPadding,
                             bottomPadding = miniPlayerHeight
